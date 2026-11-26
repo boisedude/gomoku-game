@@ -18,6 +18,8 @@ interface BoardProps {
   currentPlayer?: 1 | 2
   /** Touch screens: the intersection awaiting a second tap */
   previewPosition?: Position | null
+  /** The point the Hint button suggests */
+  hintPosition?: Position | null
 }
 
 // Star points (hoshi) positions for a 15x15 board
@@ -36,6 +38,7 @@ export const Board = memo(function Board({
   disabled = false,
   currentPlayer = 1,
   previewPosition = null,
+  hintPosition = null,
 }: BoardProps) {
   const columnLabels = Array.from({ length: BOARD_SIZE }, (_, i) =>
     String.fromCharCode(65 + i)
@@ -103,6 +106,7 @@ export const Board = memo(function Board({
                       isStarPoint={isStarPoint(rowIndex, colIndex)}
                       currentPlayer={currentPlayer}
                       isPreview={previewPosition?.row === rowIndex && previewPosition?.col === colIndex}
+                      isHint={hintPosition?.row === rowIndex && hintPosition?.col === colIndex}
                       disabled={disabled}
                     />
                   </div>

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { ArrowLeftIcon, VolumeIcon, VolumeOffIcon, HelpIcon } from '@shared/icons'
 import { useGomokuGame } from '@/hooks/useGomokuGame'
 import { usePlacementPreview } from '@/hooks/usePlacementPreview'
+import { useHint } from '@/hooks/useHint'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
 import { useGameAudio } from '@/hooks/useGameAudio'
 import { useCharacterSelection } from '@/hooks/useCharacterSelection'
@@ -27,6 +28,7 @@ export function GomokuGame() {
   const {
     gameState,
     isAnimating,
+    isAIThinking,
     handleSquareClick,
     startNewGame,
     undoMove,
@@ -36,7 +38,22 @@ export function GomokuGame() {
   } = useGomokuGame(getInitialDifficulty())
 
   const boardLocked = isAnimating || gameState.status !== 'playing' || gameState.currentPlayer !== 1
-  const { preview, handleTap } = usePlacementPreview(gameState.board, !boardLocked, handleSquareClick)
+  const { hint, hintText, canHint, askHint, clearHint } = useHint(
+    gameState.board,
+    !boardLocked && !isAIThinking && gameState.mode === 'pvc'
+  )
+  const placeStone = useCallback(
+    (row: number, col: number) => {
+      clearHint()
+      handleSquareClick(row, col)
+    },
+    [clearHint, handleSquareClick]
+  )
+  const { preview, handleTap } = usePlacementPreview(gameState.board, !boardLocked, placeStone)
+  const handleUndo = useCallback(() => {
+    clearHint()
+    undoMove()
+  }, [clearHint, undoMove])
 
   const { character } = useCharacterSelection(gameState.difficulty)
   const { stats, recordWin, recordLoss, recordDraw, updatePlayerName, resetStats } = useLeaderboard()
@@ -129,14 +146,16 @@ export function GomokuGame() {
 
   const handleNewGame = useCallback(() => {
     setShowVictoryDialog(false)
+    clearHint()
     startNewGame()
-  }, [startNewGame])
+  }, [startNewGame, clearHint])
 
   // Changing opponent always starts a fresh game, so a game in progress can
   // never be finished (and recorded) against a different opponent.
   const applyDifficultyChange = useCallback(
     (difficulty: Difficulty) => {
       setShowVictoryDialog(false)
+      clearHint()
       startNewGame(difficulty)
       try {
         const url = new URL(window.location.href)
@@ -146,7 +165,7 @@ export function GomokuGame() {
         // URL update is cosmetic
       }
     },
-    [startNewGame]
+    [startNewGame, clearHint]
   )
 
   const handleDifficultyChange = useCallback(
@@ -174,14 +193,17 @@ export function GomokuGame() {
 
       if (event.key === 'u' || event.key === 'U') {
         if (canUndo) {
-          undoMove()
+          handleUndo()
         }
+      }
+      if ((event.key === 'h' || event.key === 'H') && canHint) {
+        askHint()
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [canUndo, undoMove])
+  }, [canUndo, handleUndo, canHint, askHint])
 
   const opponent = character.name
   const turnText =
@@ -264,6 +286,7 @@ export function GomokuGame() {
             board={gameState.board}
             onSquareClick={handleTap}
             previewPosition={preview}
+            hintPosition={hint}
             isLastPlaced={isLastPlaced}
             isWinningPosition={isWinningPosition}
             disabled={isAnimating || gameState.status !== 'playing'}
@@ -275,9 +298,14 @@ export function GomokuGame() {
           onNewGame={handleNewGame}
           onShowLeaderboard={() => setShowLeaderboard(true)}
           onShowHelp={() => setShowTutorial(true)}
-          onUndo={undoMove}
+          onUndo={handleUndo}
           canUndo={canUndo}
+          onHint={askHint}
+          canHint={canHint}
         />
+        <p className="sr-only" aria-live="polite">
+          {hintText}
+        </p>
       </main>
 
       <ConfirmOpponentDialog

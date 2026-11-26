@@ -121,6 +121,15 @@
   }
 }
 
+/* Hint mark: a hollow sagebrush ring edged in slate so it reads on the wood. No animation.
+   It is larger than a stone and empty inside, so it never reads as the touch preview. */
+.go-hint-ring {
+  border: 3px solid hsl(var(--primary));
+  box-shadow:
+    0 0 0 1.5px rgba(20, 33, 43, 0.85),
+    inset 0 0 0 1.5px rgba(20, 33, 43, 0.85);
+}
+
 /* Touch preview: no animation, no transition */
 .go-stone-touch-preview {
   opacity: 0.6;

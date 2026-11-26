@@ -12,11 +12,11 @@ A browser-based Gomoku (Five in a Row) strategy game with personality-driven AI 
 
 - **Classic Gomoku gameplay** - Connect 5 stones in a row to win on a 15x15 board
 - **Three AI opponents** with unique personalities and difficulty levels:
-  - **Bella 🐕** (Easy): Sweet, playful puppy who's still learning
-  - **Coop 🎮** (Medium): Friendly arcade owner with solid strategy
-  - **Bentley 🐺** (Hard): Ruthless mastermind with advanced threat detection
+  - **Bella** (Easy): Sweet, playful puppy who's still learning
+  - **Coop** (Medium): Looks one move ahead and spots immediate threats
+  - **Bentley** (Hard): A real search engine with threat search (see below)
 - **Character-driven experience** - Each opponent has unique catchphrases, reactions, and images
-- **Smart AI patterns** - Pattern recognition, threat detection, and multi-step lookahead
+- **Hint** - Ask Bentley's engine for a suggested move; it is marked on the board
 - **Smooth animations** - Clean board rendering with visual feedback
 - **Sound effects** - Web Audio API for stone placement and victory/defeat sounds
 - **Leaderboard system** - Track your wins, losses, win streaks, and performance stats
@@ -79,22 +79,21 @@ Enthusiastic puppy who's still learning the game. Makes random moves and gets ea
 **Playing Style**: Random move selection from relevant positions
 
 ### Coop - The Casual Challenger (Medium)
-Friendly arcade owner who knows his games. Plays solid strategy and blocks threats.
+Friendly arcade owner who knows his games.
 
-**Playing Style**:
-- Detects immediate winning moves
-- Blocks opponent's winning threats
-- Evaluates patterns and creates strategic positions
+**Playing Style**: Bentley's engine cut down to one move of lookahead. He takes a five, blocks
+yours, and answers open threes and fours, but picks loosely among moves that look about equal.
 
 ### Bentley - The Mastermind (Hard)
-Calculating, intense champion who thinks several moves ahead. Shows no mercy!
+Calculating, intense champion. Shows no mercy!
 
-**Playing Style**:
-- Advanced threat detection and blocking
-- Multi-step pattern recognition
-- Creates multiple simultaneous threats
-- Evaluates open-fours, fours, and open-threes
-- Strategic scoring with weighted randomness
+**Playing Style** (`src/lib/engine.ts`, run in a web worker, about 0.7 s per move):
+- Line-shape evaluation of every point for both sides (fives, open and closed fours and threes,
+  twos), updated incrementally as stones are placed
+- Threat search: wins by continuous fours (VCF) and by fours and open threes (VCT), and the same
+  check for you, so he blocks a forced sequence before it starts
+- Iterative deepening principal variation search with a transposition table and killer moves,
+  typically 6 to 9 plies deep in the middle game on a desktop (less on a phone)
 
 ## Project Structure
 
@@ -115,7 +114,8 @@ gomoku/
 │   │   └── useCharacterSelection.ts # Character management
 │   ├── lib/
 │   │   ├── gomokuRules.ts         # Game rules engine
-│   │   ├── aiStrategies.ts        # AI algorithms (easy, medium, hard)
+│   │   ├── aiStrategies.ts        # Opponent selection (Bella, Coop, Bentley)
+│   │   ├── engine.ts              # Search engine used by Coop, Bentley and Hint
 │   │   └── utils.ts               # Utility functions
 │   ├── pages/
 │   │   └── GomokuGame.tsx         # Main game page
