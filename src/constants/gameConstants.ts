@@ -10,9 +10,6 @@
 /** Minimum wait before the opponent's stone is placed, counted from the start of its turn; search time counts toward it (ms) */
 export const AI_MOVE_DELAY_MS = 600
 
-/** Delay for move animation (ms) */
-export const MOVE_ANIMATION_DELAY_MS = 200
-
 /** Search range for easy AI (cells around placed stones) */
 export const AI_EASY_SEARCH_RANGE = 3
 

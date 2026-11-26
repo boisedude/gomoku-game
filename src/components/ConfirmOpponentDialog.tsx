@@ -37,7 +37,7 @@ export function ConfirmOpponentDialog({
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-end">
           <Button onClick={onCancel} variant="ghost" className="h-11">
-            Keep playing
+            Cancel
           </Button>
           <Button onClick={onConfirm} className="h-11">
             New game

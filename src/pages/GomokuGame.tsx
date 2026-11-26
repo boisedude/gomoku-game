@@ -27,17 +27,14 @@ import { STORAGE_KEY_TUTORIAL_COMPLETED, TUTORIAL_SHOW_DELAY_MS } from '@/consta
 export function GomokuGame() {
   const {
     gameState,
-    isAnimating,
     isAIThinking,
     handleSquareClick,
     startNewGame,
     undoMove,
     canUndo,
-    isLastPlaced,
-    isWinningPosition,
   } = useGomokuGame(getInitialDifficulty())
 
-  const boardLocked = isAnimating || gameState.status !== 'playing' || gameState.currentPlayer !== 1
+  const boardLocked = gameState.status !== 'playing' || gameState.currentPlayer !== 1
   const { hint, hintText, canHint, askHint, clearHint } = useHint(
     gameState.board,
     !boardLocked && !isAIThinking && gameState.mode === 'pvc'
@@ -267,29 +264,32 @@ export function GomokuGame() {
       </header>
 
       <main className="arcade-stage">
-        <div className="arcade-score" aria-live="polite">
+        <div className="arcade-score" role="status" aria-live="polite">
           <div>
             <strong>{stats.wins}</strong>
-            You
+            Wins
           </div>
           <div className="arcade-turn" data-active={turnActive}>
             {turnText}
           </div>
-          <div>
-            <strong>{stats.losses}</strong>
-            {opponent}
+          <div className="arcade-player">
+            <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt={opponent} />
+            <div>
+              <strong>{stats.losses}</strong>
+              Losses
+            </div>
           </div>
         </div>
 
-        <div id="game-board" className="flex w-full justify-center">
+        <div id="game-board">
           <Board
             board={gameState.board}
             onSquareClick={handleTap}
             previewPosition={preview}
             hintPosition={hint}
-            isLastPlaced={isLastPlaced}
-            isWinningPosition={isWinningPosition}
-            disabled={isAnimating || gameState.status !== 'playing'}
+            lastMove={gameState.lastMove?.position ?? null}
+            winningLine={gameState.status === 'won' ? (gameState.winningLine ?? null) : null}
+            disabled={boardLocked}
             currentPlayer={gameState.currentPlayer}
           />
         </div>

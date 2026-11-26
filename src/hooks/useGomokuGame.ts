@@ -4,7 +4,7 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { GameState, Difficulty, Position, Move, UndoState } from '@/types/gomoku.types'
+import type { GameState, Difficulty, Move, UndoState } from '@/types/gomoku.types'
 import {
   createInitialGameState,
   placeStone,
@@ -13,17 +13,14 @@ import {
   isEmpty,
 } from '@/lib/gomokuRules'
 import { requestAIMove } from '@/lib/aiClient'
-import { AI_MOVE_DELAY_MS, MOVE_ANIMATION_DELAY_MS } from '@/constants/gameConstants'
+import { AI_MOVE_DELAY_MS } from '@/constants/gameConstants'
 
 export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
   const [gameState, setGameState] = useState<GameState>(() =>
     createInitialGameState('pvc', initialDifficulty)
   )
-  const [lastPlacedPosition, setLastPlacedPosition] = useState<Position | null>(null)
-  const [isAnimating, setIsAnimating] = useState(false)
 
   const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const animationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const aiMoveScheduledRef = useRef(false)
   // Bumped by new game and undo so a search still running for the old position is ignored
   const aiTokenRef = useRef(0)
@@ -31,24 +28,19 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (aiMoveTimeoutRef.current) {
-        clearTimeout(aiMoveTimeoutRef.current)
-      }
-      if (animationTimeoutRef.current) {
-        clearTimeout(animationTimeoutRef.current)
-      }
+      if (aiMoveTimeoutRef.current) clearTimeout(aiMoveTimeoutRef.current)
     }
   }, [])
 
   // Handle AI move when it's AI's turn (Player 2 = White). The search runs in a
   // worker; the reply waits out AI_MOVE_DELAY_MS from the start of the turn so it
-  // never lands instantly, and the search time counts toward that wait.
+  // never lands instantly, and the search time counts toward that wait. The stone
+  // is placed at once; its settle animation plays on the new position.
   useEffect(() => {
     if (
       gameState.currentPlayer !== 2 ||
       gameState.status !== 'playing' ||
       gameState.mode !== 'pvc' ||
-      isAnimating ||
       aiMoveScheduledRef.current
     ) {
       return
@@ -57,56 +49,44 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
     const token = ++aiTokenRef.current
     const started = Date.now()
 
-    const finish = () => {
-      aiMoveScheduledRef.current = false
-      setIsAnimating(false)
-    }
-
     requestAIMove(gameState.board, 2, gameState.difficulty)
       .then(aiPosition => {
         if (token !== aiTokenRef.current) return
         if (!aiPosition) {
-          finish()
+          aiMoveScheduledRef.current = false
           return
         }
         const wait = Math.max(0, AI_MOVE_DELAY_MS - (Date.now() - started))
         aiMoveTimeoutRef.current = setTimeout(() => {
           aiMoveTimeoutRef.current = null
           if (token !== aiTokenRef.current) return
-          setIsAnimating(true)
-          setLastPlacedPosition(aiPosition)
+          setGameState(prevState => {
+            if (prevState.currentPlayer !== 2 || prevState.status !== 'playing') return prevState
+            if (!isEmpty(prevState.board, aiPosition)) return prevState
+            const newBoard = placeStone(prevState.board, aiPosition, 2)
+            const counts = countPieces(newBoard)
+            const move: Move = { position: aiPosition, player: 2 }
+            const gameOver = checkGameOver(newBoard, move)
 
-          animationTimeoutRef.current = setTimeout(() => {
-            animationTimeoutRef.current = null
-            if (token !== aiTokenRef.current) return
-            setGameState(prevState => {
-              if (prevState.currentPlayer !== 2 || prevState.status !== 'playing') return prevState
-              if (!isEmpty(prevState.board, aiPosition)) return prevState
-              const newBoard = placeStone(prevState.board, aiPosition, 2)
-              const counts = countPieces(newBoard)
-              const move: Move = { position: aiPosition, player: 2 }
-              const gameOver = checkGameOver(newBoard, move)
-
-              return {
-                ...prevState,
-                board: newBoard,
-                currentPlayer: 1,
-                status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-                winner: gameOver.winner,
-                winningLine: gameOver.winningLine,
-                moveHistory: [...prevState.moveHistory, move],
-                lastMove: move,
-                ...counts,
-                // Clear undo state on game over, keep it otherwise for player to undo
-                undoState: gameOver.isOver ? null : prevState.undoState,
-              }
-            })
-            finish()
-          }, MOVE_ANIMATION_DELAY_MS)
+            return {
+              ...prevState,
+              board: newBoard,
+              currentPlayer: 1,
+              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+              winner: gameOver.winner,
+              winningLine: gameOver.winningLine,
+              moveHistory: [...prevState.moveHistory, move],
+              lastMove: move,
+              ...counts,
+              // Clear undo state on game over, keep it otherwise for player to undo
+              undoState: gameOver.isOver ? null : prevState.undoState,
+            }
+          })
+          aiMoveScheduledRef.current = false
         }, wait)
       })
       .catch(() => {
-        if (token === aiTokenRef.current) finish()
+        if (token === aiTokenRef.current) aiMoveScheduledRef.current = false
       })
   }, [
     gameState.currentPlayer,
@@ -114,86 +94,63 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
     gameState.mode,
     gameState.board,
     gameState.difficulty,
-    isAnimating,
   ])
 
-  // Thinking covers the whole of the opponent's turn: search, minimum delay and placement
+  // Thinking covers the whole of the opponent's turn: search and minimum delay
   const isAIThinking =
     gameState.mode === 'pvc' && gameState.status === 'playing' && gameState.currentPlayer === 2
 
   /**
-   * Handles clicking on a square to place a stone
+   * Places the player's stone at once; the board shows it on the next render.
    */
   const handleSquareClick = useCallback(
     (row: number, col: number) => {
-      // Can't place stone if not player's turn, game over, or animating
-      if (
-        isAnimating ||
-        gameState.status !== 'playing' ||
-        gameState.currentPlayer !== 1
-      ) {
-        return
-      }
-
+      if (gameState.status !== 'playing' || gameState.currentPlayer !== 1) return
       const position = { row, col }
+      if (!isEmpty(gameState.board, position)) return
 
-      // Can't place stone on occupied square
-      if (!isEmpty(gameState.board, position)) {
-        return
-      }
+      setGameState(prevState => {
+        // A second click in the same frame must not place twice
+        if (prevState.status !== 'playing' || prevState.currentPlayer !== 1) return prevState
+        if (!isEmpty(prevState.board, position)) return prevState
+        try {
+          const newBoard = placeStone(prevState.board, position, 1)
+          const counts = countPieces(newBoard)
+          const move: Move = { position, player: 1 }
+          const gameOver = checkGameOver(newBoard, move)
+          const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
 
-      // Place the stone
-      setIsAnimating(true)
-      setLastPlacedPosition(position)
+          // Save undo state before player move (only in pvc mode)
+          const newUndoState: UndoState | null =
+            prevState.mode === 'pvc' && !gameOver.isOver
+              ? {
+                  board: prevState.board,
+                  currentPlayer: prevState.currentPlayer,
+                  lastMove: prevState.lastMove,
+                  blackCount: prevState.blackCount,
+                  whiteCount: prevState.whiteCount,
+                }
+              : null
 
-      animationTimeoutRef.current = setTimeout(() => {
-        setGameState(prevState => {
-          try {
-            const newBoard = placeStone(prevState.board, position, 1)
-            const counts = countPieces(newBoard)
-
-            const move: Move = {
-              position,
-              player: 1,
-            }
-
-            const gameOver = checkGameOver(newBoard, move)
-            const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
-
-            // Save undo state before player move (only in pvc mode)
-            const newUndoState: UndoState | null =
-              prevState.mode === 'pvc' && !gameOver.isOver
-                ? {
-                    board: prevState.board,
-                    currentPlayer: prevState.currentPlayer,
-                    lastMove: prevState.lastMove,
-                    blackCount: prevState.blackCount,
-                    whiteCount: prevState.whiteCount,
-                  }
-                : null
-
-            return {
-              ...prevState,
-              board: newBoard,
-              currentPlayer: nextPlayer,
-              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-              winner: gameOver.winner,
-              winningLine: gameOver.winningLine,
-              moveHistory: [...prevState.moveHistory, move],
-              lastMove: move,
-              ...counts,
-              undoState: newUndoState,
-            }
-          } catch {
-            // Move execution failed - return previous state to maintain game integrity
-            return prevState
+          return {
+            ...prevState,
+            board: newBoard,
+            currentPlayer: nextPlayer,
+            status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+            winner: gameOver.winner,
+            winningLine: gameOver.winningLine,
+            moveHistory: [...prevState.moveHistory, move],
+            lastMove: move,
+            ...counts,
+            undoState: newUndoState,
           }
-        })
-        setIsAnimating(false)
-        animationTimeoutRef.current = null
-      }, MOVE_ANIMATION_DELAY_MS)
+        } catch {
+          // Move execution failed - return previous state to maintain game integrity
+          return prevState
+        }
+      })
     },
-    [gameState.board, gameState.status, gameState.currentPlayer, isAnimating]
+    [gameState.board, gameState.status, gameState.currentPlayer]
   )
 
   /**
@@ -205,15 +162,9 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
       clearTimeout(aiMoveTimeoutRef.current)
       aiMoveTimeoutRef.current = null
     }
-    if (animationTimeoutRef.current) {
-      clearTimeout(animationTimeoutRef.current)
-      animationTimeoutRef.current = null
-    }
     aiMoveScheduledRef.current = false
     aiTokenRef.current++
     setGameState(createInitialGameState('pvc', newDifficulty ?? gameState.difficulty))
-    setLastPlacedPosition(null)
-    setIsAnimating(false)
   }, [gameState.difficulty])
 
   /**
@@ -222,8 +173,8 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
    * In PvP mode: Undoes single move (not yet implemented for PvP)
    */
   const undoMove = useCallback(() => {
-    // Can't undo during animation or AI thinking
-    if (isAnimating || isAIThinking) return
+    // Can't undo while the opponent is thinking
+    if (isAIThinking) return
 
     setGameState(prevState => {
       // Can't undo if no undo state available
@@ -251,10 +202,7 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
         undoState: null, // Clear undo state after using it
       }
     })
-
-    // Update lastPlacedPosition based on new state
-    setLastPlacedPosition(null)
-  }, [isAnimating, isAIThinking])
+  }, [isAIThinking])
 
   /**
    * Changes difficulty level
@@ -267,51 +215,21 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
   }, [])
 
   /**
-   * Checks if a position is the last placed stone
-   */
-  const isLastPlaced = useCallback(
-    (row: number, col: number): boolean => {
-      return (
-        lastPlacedPosition !== null &&
-        lastPlacedPosition.row === row &&
-        lastPlacedPosition.col === col
-      )
-    },
-    [lastPlacedPosition]
-  )
-
-  /**
-   * Checks if a position is part of the winning line
-   */
-  const isWinningPosition = useCallback(
-    (row: number, col: number): boolean => {
-      return (
-        gameState.winningLine?.some(pos => pos.row === row && pos.col === col) || false
-      )
-    },
-    [gameState.winningLine]
-  )
-
-  /**
    * Check if undo is available
    */
   const canUndo =
     gameState.undoState !== null &&
     gameState.status === 'playing' &&
-    !isAnimating &&
     !isAIThinking &&
     (gameState.mode === 'pvc' ? gameState.currentPlayer === 1 : true)
 
   return {
     gameState,
-    isAnimating,
     isAIThinking,
     handleSquareClick,
     startNewGame,
     changeDifficulty,
     undoMove,
     canUndo,
-    isLastPlaced,
-    isWinningPosition,
   }
 }

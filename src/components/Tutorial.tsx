@@ -28,8 +28,8 @@ interface TutorialStep {
   image?: React.ReactNode
 }
 
-const stone = 'rounded-full bg-gradient-to-br from-neutral-700 to-black'
-const whiteStone = 'rounded-full bg-gradient-to-br from-white to-neutral-300'
+const stone = 'go-stone go-stone-black'
+const whiteStone = 'go-stone go-stone-white'
 
 function getSteps(opponent: string): TutorialStep[] {
   return [

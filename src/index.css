@@ -35,112 +35,167 @@
 
 /* ============================================
    GOMOKU BOARD
-   Matte kaya wood, hairline grid, matte stones
+   A thick kaya goban: honey wood, fine dark grid, go stones lit from above.
+   Everything is sized from --go-u, one grid spacing, so the board scales
+   with --arcade-col from a phone to a laptop.
    ============================================ */
 
-.go-board-wood {
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0px,
-      transparent 2px,
-      rgba(139, 90, 43, 0.03) 2px,
-      rgba(139, 90, 43, 0.03) 4px
-    ),
-    linear-gradient(135deg, #e2cd96 0%, #dcc78e 50%, #d9c487 100%);
+/* The avatar in the score strip and the board's slab edge need a little more height than the shared column allows */
+.arcade-stage {
+  --arcade-col: clamp(17.5rem, min(calc(100dvw - 2rem), calc(100dvh - 16rem)), 47.5rem);
 }
 
-.go-board-frame {
-  border: 1px solid #8a6a3a;
-  border-radius: 0.5rem;
-  box-shadow: var(--arcade-board-shadow);
+.go-board {
+  /* --go-span (the viewBox width) and --go-margin come from Board.tsx */
+  --go-u: calc(var(--arcade-col) / var(--go-span));
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 0.375rem;
+  background: #d9a95f;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Hairline at the top face, the darker side of the slab below it, then the shared drop */
+  box-shadow:
+    inset 0 0 0 1px rgba(92, 56, 18, 0.55),
+    inset 0 1px 0 1px rgba(255, 236, 196, 0.35),
+    0 calc(var(--go-u) * 0.2) 0 #8a5a26,
+    0 calc(var(--go-u) * 0.2 + 1px) 0 #4e3112,
+    var(--arcade-board-shadow);
+}
+
+.go-wood {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.go-coord {
+  font-family: "Encode Sans", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  fill: #6b4519;
+}
+
+/* The intersections: a 15 by 15 grid of tap targets, one grid spacing each, centred on the lines */
+.go-points {
+  position: absolute;
+  top: calc(var(--go-u) * (var(--go-margin) - 0.5));
+  left: calc(var(--go-u) * (var(--go-margin) - 0.5));
+  width: calc(var(--go-u) * 15);
+  height: calc(var(--go-u) * 15);
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+}
+
+.go-point {
+  position: relative;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.go-point[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* Stones: 92% of the grid spacing */
+.go-point > .go-stone,
+.go-point > .go-hint {
+  position: absolute;
+  inset: 4%;
+  pointer-events: none;
 }
 
 .go-stone {
   border-radius: 50%;
-  position: relative;
 }
 
+/* Black slate: a soft grey highlight toward the top left, a thin rim, a short contact shadow */
 .go-stone-black {
-  background: radial-gradient(circle at 38% 34%, #3a3a3a 0%, #1c1c1c 55%, #0e0e0e 100%);
-  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.45);
-}
-
-.go-stone-white {
-  background: radial-gradient(circle at 38% 34%, #ffffff 0%, #f1f1ef 55%, #dcdcd8 100%);
-  box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.3);
-}
-
-/* Stone placement animation: answers the player's click */
-@keyframes stone-place {
-  0% {
-    transform: scale(0) translateY(-20px);
-    opacity: 0;
-  }
-  40% {
-    transform: scale(1.15) translateY(0);
-    opacity: 1;
-  }
-  60% {
-    transform: scale(0.95) translateY(2px);
-  }
-  80% {
-    transform: scale(1.05) translateY(-1px);
-  }
-  100% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-}
-
-@utility animate-stone-place {
-  animation: stone-place 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-/* Winning five: static sagebrush ring with a dark outer keyline for contrast on wood */
-.go-stone-winning {
+  background:
+    radial-gradient(circle at 34% 28%, rgba(150, 156, 162, 0.55) 0%, rgba(150, 156, 162, 0) 32%),
+    radial-gradient(circle at 42% 38%, #3a3f44 0%, #24282c 45%, #121416 85%, #0a0b0c 100%);
   box-shadow:
-    0 0 0 3px hsl(var(--primary)),
-    0 0 0 4.5px #14212b;
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    calc(var(--go-u, 1rem) * 0.03) calc(var(--go-u, 1rem) * 0.07) calc(var(--go-u, 1rem) * 0.1) rgba(48, 24, 0, 0.55);
 }
 
-/* Last move: a small sagebrush dot on the stone */
+/* White shell: warm ivory, a faint warm shadow at the lower right, a thin rim */
+.go-stone-white {
+  background:
+    radial-gradient(circle at 34% 28%, #fffdf8 0%, #f6f0e2 38%, #e9dfca 72%, #d3c4a5 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 96, 58, 0.5),
+    inset calc(var(--go-u, 1rem) * -0.06) calc(var(--go-u, 1rem) * -0.08) calc(var(--go-u, 1rem) * 0.14) rgba(150, 112, 56, 0.28),
+    calc(var(--go-u, 1rem) * 0.03) calc(var(--go-u, 1rem) * 0.07) calc(var(--go-u, 1rem) * 0.1) rgba(48, 24, 0, 0.45);
+}
+
+/* A placed stone settles with a short scale-in; it plays on the new position */
+@keyframes go-settle {
+  from { transform: scale(0.82); opacity: 0.6; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.go-placed {
+  animation: go-settle 180ms ease-out;
+}
+
+/* Last stone played: a small brass dot with a dark keyline so it reads on both colours */
 .go-last-dot {
+  position: absolute;
+  inset: 37%;
+  border-radius: 50%;
   background: hsl(var(--primary));
-  box-shadow: 0 0 0 1px rgba(20, 33, 43, 0.65);
+  box-shadow: 0 0 0 1.5px rgba(26, 18, 8, 0.85);
 }
 
-.go-stone-preview {
+/* Ghost stone: follows the pointer on desktop, and is the touch preview on phones */
+.go-ghost {
   opacity: 0;
-  transition: opacity 0.15s ease-out;
+  box-shadow: none;
 }
 
 @media (hover: hover) {
-  .go-cell:hover .go-stone-preview {
+  .go-point:hover > .go-ghost {
     opacity: 0.5;
   }
 }
 
-/* Hint mark: a hollow sagebrush ring edged in slate so it reads on the wood. No animation.
-   It is larger than a stone and empty inside, so it never reads as the touch preview. */
-.go-hint-ring {
-  border: 3px solid hsl(var(--primary));
-  box-shadow:
-    0 0 0 1.5px rgba(20, 33, 43, 0.85),
-    inset 0 0 0 1.5px rgba(20, 33, 43, 0.85);
-}
-
-/* Touch preview: no animation, no transition */
-.go-stone-touch-preview {
+.go-point > .go-ghost[data-preview="true"] {
   opacity: 0.6;
-  box-shadow: 0 0 0 2px hsl(var(--primary));
 }
 
-.go-cell {
-  position: relative;
-  cursor: pointer;
+/* Hint: a hollow brass ring between dark keylines, drawn above a preview stone so both stay legible */
+.go-hint {
+  border-radius: 50%;
+  border: calc(var(--go-u) * 0.09) solid hsl(var(--primary));
+  box-shadow:
+    0 0 0 1.5px hsl(160 50% 8%),
+    inset 0 0 0 1.5px hsl(160 50% 8%);
+  z-index: 1;
 }
 
-.go-cell-occupied {
-  cursor: default;
+/* Game over: the board dims slightly and the winning five stay lit under a brass line */
+.go-dim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(40, 22, 6, 0.18);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.go-point[data-winning="true"] > .go-stone {
+  z-index: 2;
+}
+
+.go-winline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
 }
