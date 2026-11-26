@@ -34,7 +34,7 @@ describe('usePlacementPreview', () => {
 
   it('previews, then places on the second tap', () => {
     setCoarse(true)
-    const place = jest.fn()
+    const place = vi.fn()
     const { result } = renderHook(() => usePlacementPreview(board1, true, place))
     act(() => result.current.handleTap(7, 7))
     expect(result.current.preview).toEqual(a)
@@ -46,7 +46,7 @@ describe('usePlacementPreview', () => {
 
   it('drops the preview when the board changes or play is locked', () => {
     setCoarse(true)
-    const place = jest.fn()
+    const place = vi.fn()
     const { result, rerender } = renderHook(
       ({ board, canPlay }) => usePlacementPreview(board, canPlay, place),
       { initialProps: { board: board1, canPlay: true } }
@@ -62,7 +62,7 @@ describe('usePlacementPreview', () => {
 
   it('places immediately without a coarse pointer', () => {
     setCoarse(false)
-    const place = jest.fn()
+    const place = vi.fn()
     const { result } = renderHook(() => usePlacementPreview(board1, true, place))
     act(() => result.current.handleTap(7, 7))
     expect(place).toHaveBeenCalledWith(7, 7)

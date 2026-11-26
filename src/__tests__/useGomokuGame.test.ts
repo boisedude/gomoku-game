@@ -2,14 +2,14 @@ import { renderHook, act } from '@testing-library/react'
 import { useGomokuGame } from '@/hooks/useGomokuGame'
 
 describe('useGomokuGame opponent change', () => {
-  beforeEach(() => jest.useFakeTimers())
-  afterEach(() => jest.useRealTimers())
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
 
   it('startNewGame(difficulty) discards the game in progress and switches opponent', () => {
     const { result } = renderHook(() => useGomokuGame('easy'))
     act(() => result.current.handleSquareClick(7, 7))
     act(() => {
-      jest.advanceTimersByTime(5000)
+      vi.advanceTimersByTime(5000)
     })
     expect(result.current.gameState.moveHistory.length).toBeGreaterThan(0)
 

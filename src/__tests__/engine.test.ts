@@ -184,6 +184,20 @@ describe('engine incremental state', () => {
     const rnd = lcg(7)
     const pos = new Position15()
     const placed: number[] = []
+    // Every incrementally kept table on the empty points, against one rebuilt from scratch
+    const snapshot = (q: Position15, mask: Position15) => {
+      const empty = [...Array(SIZE * SIZE).keys()].filter(p => mask.cells[p] === 0)
+      return {
+        type: empty.flatMap(p => [q.type[p], q.type[225 + p]]),
+        score: empty.flatMap(p => [q.score[p], q.score[225 + p]]),
+        near: empty.map(p => q.near[p]),
+        typeCount: Array.from(q.typeCount),
+        sum: Array.from(q.sum),
+        fourCount: Array.from(q.fourCount),
+        hash: [q.hashLo, q.hashHi],
+      }
+    }
+    const checks: [ReturnType<typeof snapshot>, ReturnType<typeof snapshot>][] = []
     for (let step = 0; step < 400; step++) {
       if (placed.length && rnd() < 0.4) {
         const i = Math.floor(rnd() * placed.length)
@@ -199,21 +213,10 @@ describe('engine incremental state', () => {
       if (step % 25 === 0) {
         const board = createEmptyBoard()
         for (const p of placed) board[Math.floor(p / SIZE)][p % SIZE] = pos.cells[p] as Player
-        const fresh = Position15.fromBoard(board)
-        for (let p = 0; p < SIZE * SIZE; p++) {
-          if (pos.cells[p] !== 0) continue
-          for (let x = 0; x < 2; x++) {
-            expect(pos.type[x * 225 + p]).toBe(fresh.type[x * 225 + p])
-            expect(pos.score[x * 225 + p]).toBe(fresh.score[x * 225 + p])
-          }
-          expect(pos.near[p]).toBe(fresh.near[p])
-        }
-        expect(Array.from(pos.typeCount)).toEqual(Array.from(fresh.typeCount))
-        expect(Array.from(pos.sum)).toEqual(Array.from(fresh.sum))
-        expect(Array.from(pos.fourCount)).toEqual(Array.from(fresh.fourCount))
-        expect([pos.hashLo, pos.hashHi]).toEqual([fresh.hashLo, fresh.hashHi])
+        checks.push([snapshot(pos, pos), snapshot(Position15.fromBoard(board), pos)])
       }
     }
+    expect(checks.map(c => c[0])).toEqual(checks.map(c => c[1]))
   })
 
   it('classifies line shapes', () => {
@@ -258,7 +261,7 @@ describe('engine never returns an illegal move', () => {
     for (let n = 0; n < 8; n++) {
       const board = randomBoard(rnd, 20 + n * 5)
       const r = search(board, 2, { timeMs: 1 })
-      if (r.reason === 'search') expect(r.depth).toBeGreaterThanOrEqual(1)
+      expect(r.reason !== 'search' || r.depth >= 1).toBe(true)
       expect(isEmpty(board, r.move!)).toBe(true)
     }
   })
@@ -266,27 +269,32 @@ describe('engine never returns an illegal move', () => {
 
 /** Plays out the attacker's forcing sequence: each move must keep a forced win until it is decided. */
 function expectForcedVcf(board: Board, attacker: Player, first: Position) {
+  expect(forcedVcfFailure(board, attacker, first)).toBeNull()
+}
+
+/** Null when the sequence from `first` is a forced win, otherwise what went wrong. */
+function forcedVcfFailure(board: Board, attacker: Player, first: Position): string | null {
   const defender: Player = attacker === 1 ? 2 : 1
   let b = board
   let move: Position | null = first
   for (let i = 0; i < 20 && move; i++) {
     b = placeStone(b, move, attacker)
-    if (checkWin(b, move, attacker).isWin) return
+    if (checkWin(b, move, attacker).isWin) return null
     // The defender must stop five; with two five points the attacker has won.
     const fives = legalMoves(b).filter(p => engineMakesFive(b, p, attacker))
     if (fives.length === 0) {
       // A closing double three: whatever the defender does, an open four or five follows.
-      for (const reply of legalMoves(b)) {
-        expect(findThreatWin(placeStone(b, reply, defender), attacker, 'vcf', 1)).not.toBeNull()
-      }
-      return
+      const escape = legalMoves(b).find(
+        reply => findThreatWin(placeStone(b, reply, defender), attacker, 'vcf', 1) === null
+      )
+      return escape ? `defender escapes at ${key(escape)}` : null
     }
-    if (fives.length >= 2) return
+    if (fives.length >= 2) return null
     b = placeStone(b, fives[0], defender)
     move = findThreatWin(b, attacker, 'vcf')
-    expect(move).not.toBeNull()
+    if (!move) return `no forcing continuation after move ${i + 1}`
   }
-  throw new Error('sequence did not end in five')
+  return 'sequence did not end in five'
 }
 
 describe('engine tactics', () => {

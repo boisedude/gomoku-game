@@ -1,7 +1,7 @@
 # Gomoku - Five in a Row
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://reactjs.org/)
 
 A browser-based Gomoku (Five in a Row) strategy game with personality-driven AI opponents. Challenge Bella, Coop, or Bentley - three unique characters with distinct playing styles and personalities!
@@ -26,9 +26,8 @@ A browser-based Gomoku (Five in a Row) strategy game with personality-driven AI 
 ## Tech Stack
 
 - **React 19** with TypeScript - Latest React features with strict type safety
-- **Vite 5** - Lightning-fast build tool and dev server
+- **Vite 8** - Build tool and dev server
 - **Tailwind CSS + shadcn/ui** - Beautiful, accessible UI components
-- **React Router 7** - Client-side routing
 - **Web Audio API** - Dynamic sound effects
 - **Error Boundaries** - Graceful error handling
 
@@ -36,8 +35,7 @@ A browser-based Gomoku (Five in a Row) strategy game with personality-driven AI 
 
 ### Prerequisites
 
-- Node.js 18+
-- npm 9+
+- Node.js 24+
 
 ### Installation
 
@@ -150,8 +148,9 @@ The game is a single-page application (SPA) with no backend requirements - all g
 ### Code Quality Commands
 
 ```bash
-npm run lint          # Run ESLint
-npm run lint:fix      # Auto-fix ESLint issues
+npm run lint          # Run oxlint
+npm run lint:fix      # Auto-fix oxlint issues
+npm run test          # Run the Vitest suite once
 npm run format        # Format code with Prettier
 npm run type-check    # Run TypeScript compiler
 ```
@@ -178,7 +177,7 @@ Contributions are welcome! This is an open-source project created for learning a
 
 Please ensure:
 - TypeScript strict mode compliance
-- ESLint passes with no errors
+- `npm run lint` (oxlint) passes with no errors
 - Code is formatted with Prettier
 - Maintain the existing code style
 
