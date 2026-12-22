@@ -9,19 +9,10 @@ import type {
   Position,
   Move,
   GameState,
-  Pattern,
   Direction,
 } from '@/types/gomoku.types'
 import { BOARD_SIZE } from '@/types/gomoku.types'
-import {
-  SCORE_FIVE,
-  SCORE_OPEN_FOUR,
-  SCORE_FOUR,
-  SCORE_OPEN_THREE,
-  SCORE_THREE,
-  SCORE_TWO,
-  WIN_LENGTH,
-} from '@/constants/gameConstants'
+import { WIN_LENGTH } from '@/constants/gameConstants'
 
 /**
  * Four main directions for checking patterns (horizontal, vertical, diagonals)
@@ -103,7 +94,7 @@ function countConsecutive(
 }
 
 /**
- * Checks if placing a stone at position creates 5 in a row
+ * Checks if the stone at position makes five or more in a row
  */
 export function checkWin(board: Board, position: Position, player: Player): {
   isWin: boolean
@@ -118,7 +109,7 @@ export function checkWin(board: Board, position: Position, player: Player): {
     )
 
     if (count >= WIN_LENGTH) {
-      return { isWin: true, winningLine: positions.slice(0, WIN_LENGTH) }
+      return { isWin: true, winningLine: positions }
     }
   }
 
@@ -137,98 +128,6 @@ export function isBoardFull(board: Board): boolean {
     }
   }
   return true
-}
-
-/**
- * Detects a pattern (open four, four, open three, etc.)
- */
-export function detectPattern(
-  board: Board,
-  position: Position,
-  direction: Direction,
-  player: Player
-): Pattern | null {
-  const [dr, dc] = direction
-  const positions: Position[] = []
-  let consecutive = 0
-  let openEnds = 0
-
-  // Check forward
-  let row = position.row
-  let col = position.col
-  while (isValidPosition(row, col) && board[row][col] === player) {
-    positions.push({ row, col })
-    consecutive++
-    row += dr
-    col += dc
-  }
-
-  // Check if forward end is open
-  if (isValidPosition(row, col) && board[row][col] === null) {
-    openEnds++
-  }
-
-  // Check backward
-  row = position.row - dr
-  col = position.col - dc
-  while (isValidPosition(row, col) && board[row][col] === player) {
-    positions.unshift({ row, col })
-    consecutive++
-    row -= dr
-    col -= dc
-  }
-
-  // Check if backward end is open
-  if (isValidPosition(row, col) && board[row][col] === null) {
-    openEnds++
-  }
-
-  // Classify pattern
-  if (consecutive >= WIN_LENGTH) {
-    return { type: 'five', direction, positions, score: SCORE_FIVE }
-  } else if (consecutive === 4) {
-    if (openEnds === 2) {
-      return { type: 'open-four', direction, positions, score: SCORE_OPEN_FOUR }
-    } else if (openEnds === 1) {
-      return { type: 'four', direction, positions, score: SCORE_FOUR }
-    }
-  } else if (consecutive === 3) {
-    if (openEnds === 2) {
-      return { type: 'open-three', direction, positions, score: SCORE_OPEN_THREE }
-    } else if (openEnds === 1) {
-      return { type: 'three', direction, positions, score: SCORE_THREE }
-    }
-  } else if (consecutive === 2 && openEnds > 0) {
-    return { type: 'two', direction, positions, score: SCORE_TWO }
-  }
-
-  return null
-}
-
-/**
- * Evaluates all patterns from a position
- */
-export function evaluatePosition(
-  board: Board,
-  position: Position,
-  player: Player
-): Pattern[] {
-  const patterns: Pattern[] = []
-  const testBoard = placeStone(board, position, player)
-
-  for (const direction of FOUR_DIRECTIONS) {
-    const pattern = detectPattern(
-      testBoard,
-      position,
-      direction,
-      player
-    )
-    if (pattern) {
-      patterns.push(pattern)
-    }
-  }
-
-  return patterns
 }
 
 /**
@@ -300,7 +199,6 @@ export function createInitialGameState(
     moveHistory: [],
     blackCount: 0,
     whiteCount: 0,
-    undoState: null,
   }
 }
 

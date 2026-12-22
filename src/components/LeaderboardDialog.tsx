@@ -90,12 +90,7 @@ export function LeaderboardDialog({
           <StatRow label="Win rate" value={`${winRate}%`} />
           <StatRow label="Current win streak" value={stats.winStreak} />
           <StatRow label="Longest win streak" value={stats.longestWinStreak} />
-          <StatRow
-            label="Largest win margin"
-            value={stats.largestWinMargin > 0 ? `${stats.largestWinMargin} stones` : 'None yet'}
-          />
-          <StatRow label="Perfect games" value={stats.perfectGames} />
-          <StatRow label="Total stones placed" value={stats.totalStonesPlaced.toLocaleString()} />
+          <StatRow label="Moves played" value={stats.totalMoves.toLocaleString()} />
         </dl>
 
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">

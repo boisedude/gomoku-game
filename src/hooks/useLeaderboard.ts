@@ -32,12 +32,6 @@ function isValidLeaderboard(data: unknown): data is LeaderboardEntry {
     entry.winStreak >= 0 &&
     typeof entry.longestWinStreak === 'number' &&
     entry.longestWinStreak >= 0 &&
-    typeof entry.largestWinMargin === 'number' &&
-    entry.largestWinMargin >= 0 &&
-    typeof entry.totalStonesPlaced === 'number' &&
-    entry.totalStonesPlaced >= 0 &&
-    typeof entry.perfectGames === 'number' &&
-    entry.perfectGames >= 0 &&
     typeof entry.totalGames === 'number' &&
     entry.totalGames >= 0 &&
     typeof entry.totalMoves === 'number' &&
@@ -75,9 +69,6 @@ function getInitialLeaderboard(): LeaderboardEntry {
     draws: 0,
     winStreak: 0,
     longestWinStreak: 0,
-    largestWinMargin: 0,
-    totalStonesPlaced: 0,
-    perfectGames: 0,
     totalGames: 0,
     totalMoves: 0,
   }
@@ -95,20 +86,16 @@ export function useLeaderboard() {
     }
   }, [stats])
 
-  const recordWin = useCallback((margin: number, stonesPlaced: number, isPerfect: boolean) => {
+  const recordWin = useCallback((stonesPlaced: number) => {
     setStats(prev => {
       const newWinStreak = prev.winStreak + 1
       const newLongestStreak = Math.max(newWinStreak, prev.longestWinStreak)
-      const newLargestMargin = Math.max(prev.largestWinMargin, margin)
-      const newPerfectGames = isPerfect ? prev.perfectGames + 1 : prev.perfectGames
 
       return {
         ...prev,
         wins: prev.wins + 1,
         winStreak: newWinStreak,
         longestWinStreak: newLongestStreak,
-        largestWinMargin: newLargestMargin,
-        perfectGames: newPerfectGames,
         totalGames: prev.totalGames + 1,
         totalMoves: prev.totalMoves + stonesPlaced,
       }
@@ -150,9 +137,6 @@ export function useLeaderboard() {
       draws: 0,
       winStreak: 0,
       longestWinStreak: 0,
-      largestWinMargin: 0,
-      totalStonesPlaced: 0,
-      perfectGames: 0,
       totalGames: 0,
       totalMoves: 0,
     })

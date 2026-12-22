@@ -17,12 +17,13 @@ import { useGomokuGame } from '@/hooks/useGomokuGame'
 import { usePlacementPreview } from '@/hooks/usePlacementPreview'
 import { useHint } from '@/hooks/useHint'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
+import { useOpponentRecord } from '@shared/useOpponentRecord'
 import { useGameAudio } from '@/hooks/useGameAudio'
 import { useCharacterSelection } from '@/hooks/useCharacterSelection'
 import { getInitialDifficulty, hasCharacterParam, difficultyToCharacterId } from '@/lib/characterUrl'
 import { getCharacterById } from '@shared/characters'
 import type { Difficulty } from '@/types/gomoku.types'
-import { STORAGE_KEY_TUTORIAL_COMPLETED, TUTORIAL_SHOW_DELAY_MS } from '@/constants/gameConstants'
+import { STORAGE_KEY_TUTORIAL_COMPLETED, TUTORIAL_SHOW_DELAY_MS, VICTORY_DIALOG_DELAY_MS } from '@/constants/gameConstants'
 
 export function GomokuGame() {
   const {
@@ -54,6 +55,7 @@ export function GomokuGame() {
 
   const { character } = useCharacterSelection(gameState.difficulty)
   const { stats, recordWin, recordLoss, recordDraw, updatePlayerName, resetStats } = useLeaderboard()
+  const { wins, losses, addResult, resetRecord } = useOpponentRecord('gomoku', character.id)
   const { playDiscPlace, playVictory, playDefeat, playDraw, isMuted, toggleMute } = useGameAudio()
 
   const [showVictoryDialog, setShowVictoryDialog] = useState(false)
@@ -93,7 +95,6 @@ export function GomokuGame() {
 
   // Detect game end - using ref to track status changes
   // Sound effects and stats recording are side effects that sync with external systems
-  // Dialog display is deferred using queueMicrotask to avoid cascading renders
   useEffect(() => {
     const prevStatus = prevStatusRef.current
 
@@ -104,21 +105,18 @@ export function GomokuGame() {
         if (gameState.winner === 1) {
           // Player wins
           playVictory()
-          recordWin(0, totalMoves, false)
+          recordWin(totalMoves)
+          addResult('win')
         } else if (gameState.winner === 2) {
           // AI wins
           playDefeat()
           recordLoss(totalMoves)
+          addResult('loss')
         }
       } else if (gameState.status === 'draw') {
         playDraw()
         recordDraw(totalMoves)
       }
-
-      // Defer dialog display to avoid synchronous setState in effect
-      queueMicrotask(() => {
-        setShowVictoryDialog(true)
-      })
     }
 
     prevStatusRef.current = gameState.status
@@ -132,7 +130,16 @@ export function GomokuGame() {
     recordWin,
     recordLoss,
     recordDraw,
+    addResult,
   ])
+
+  // The result waits a moment so the winning line is seen first. Starting a new
+  // game in that moment cancels it.
+  useEffect(() => {
+    if (gameState.status === 'playing') return
+    const timer = setTimeout(() => setShowVictoryDialog(true), VICTORY_DIALOG_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [gameState.status])
 
   // Play sound when moves are made
   useEffect(() => {
@@ -177,9 +184,12 @@ export function GomokuGame() {
     [gameState.difficulty, gameState.status, gameState.moveHistory.length, applyDifficultyChange]
   )
 
-  // Keyboard shortcut for undo (U key)
+  const dialogOpen = showVictoryDialog || showLeaderboard || showTutorial || pendingDifficulty !== null
+
+  // Keyboard shortcuts: U for undo, H for a hint
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (dialogOpen || event.ctrlKey || event.metaKey || event.altKey) return
       // Don't trigger if user is typing in an input field
       if (
         event.target instanceof HTMLInputElement ||
@@ -200,7 +210,7 @@ export function GomokuGame() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [canUndo, handleUndo, canHint, askHint])
+  }, [dialogOpen, canUndo, handleUndo, canHint, askHint])
 
   const opponent = character.name
   const turnText =
@@ -266,17 +276,17 @@ export function GomokuGame() {
       <main className="arcade-stage">
         <div className="arcade-score" role="status" aria-live="polite">
           <div>
-            <strong>{stats.wins}</strong>
-            Wins
+            <strong>{wins}</strong>
+            You
           </div>
           <div className="arcade-turn" data-active={turnActive}>
             {turnText}
           </div>
           <div className="arcade-player">
-            <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt={opponent} />
+            <img className="arcade-avatar" data-character={character.id} src={character.avatar} alt="" />
             <div>
-              <strong>{stats.losses}</strong>
-              Losses
+              <strong>{losses}</strong>
+              {opponent}
             </div>
           </div>
         </div>
@@ -336,7 +346,10 @@ export function GomokuGame() {
           stats={stats}
           onClose={() => setShowLeaderboard(false)}
           onUpdatePlayerName={updatePlayerName}
-          onResetStats={resetStats}
+          onResetStats={() => {
+            resetStats()
+            resetRecord()
+          }}
         />
       )}
 

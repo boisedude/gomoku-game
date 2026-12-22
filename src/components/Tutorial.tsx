@@ -48,7 +48,7 @@ function getSteps(opponent: string): TutorialStep[] {
     {
       title: 'The goal',
       description:
-        'Be the first to get five of your stones in a row. You can win horizontally, vertically, or diagonally.',
+        'Be the first to get five of your stones in a row. You can win horizontally, vertically, or diagonally. Six or more also counts, and no move is forbidden.',
       tip: 'Every stone should either advance your own line or block your opponent.',
     },
     {

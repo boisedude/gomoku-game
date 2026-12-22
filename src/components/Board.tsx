@@ -4,7 +4,7 @@
  * in viewBox units or in --go-u, one grid spacing, so it scales with the column.
  */
 
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import type React from 'react'
 import type { Board as BoardType, Position } from '@/types/gomoku.types'
 import { BOARD_SIZE } from '@/types/gomoku.types'
@@ -118,6 +118,22 @@ export const Board = memo(function Board({
   previewPosition = null,
   hintPosition = null,
 }: BoardProps) {
+  // Roving focus: Tab reaches one point, the arrow keys walk the grid from there
+  const [cursor, setCursor] = useState<Position>({ row: LAST / 2, col: LAST / 2 })
+  const handleArrows = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]
+    if (!step || e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    const clamp = (n: number) => Math.min(LAST, Math.max(0, n))
+    const next = { row: clamp(cursor.row + step[0]), col: clamp(cursor.col + step[1]) }
+    setCursor(next)
+    e.currentTarget.querySelector<HTMLElement>(`[data-row="${next.row}"][data-col="${next.col}"]`)?.focus()
+  }
+  const handleFocus = (e: React.FocusEvent<HTMLDivElement>) => {
+    const { row, col } = (e.target as HTMLElement).dataset
+    if (row !== undefined && col !== undefined) setCursor({ row: Number(row), col: Number(col) })
+  }
+
   const winning = new Set((winningLine ?? []).map(p => p.row * BOARD_SIZE + p.col))
   const ends = winningLine && winningLine.length > 1 ? lineEnds(winningLine) : null
 
@@ -129,7 +145,7 @@ export const Board = memo(function Board({
       <Goban />
       {ends && <div className="go-dim" />}
 
-      <div className="go-points" role="grid" aria-label="Gomoku board, 15 by 15 intersections">
+      <div className="go-points" role="grid" tabIndex={-1} aria-label="Gomoku board, 15 by 15 intersections" onKeyDown={handleArrows} onFocus={handleFocus}>
         {board.map((row, rowIndex) => (
           <div key={rowIndex} role="row" className="contents">
             {row.map((cell, colIndex) => (
@@ -145,6 +161,7 @@ export const Board = memo(function Board({
                 isPreview={previewPosition?.row === rowIndex && previewPosition?.col === colIndex}
                 isHint={hintPosition?.row === rowIndex && hintPosition?.col === colIndex}
                 disabled={disabled}
+                isTabStop={cursor.row === rowIndex && cursor.col === colIndex}
               />
             ))}
           </div>

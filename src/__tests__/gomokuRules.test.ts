@@ -9,8 +9,6 @@ import {
   placeStone,
   checkWin,
   isBoardFull,
-  detectPattern,
-  evaluatePosition,
   countPieces,
   checkGameOver,
   createInitialGameState,
@@ -296,8 +294,9 @@ describe('gomokuRules', () => {
 
         const result = checkWin(board, { row: 7, col: 7 }, 1)
 
-        // In standard Gomoku, 6+ in a row is still a win
+        // In standard Gomoku, 6+ in a row is still a win, and all of it is marked
         expect(result.isWin).toBe(true)
+        expect(result.winningLine).toHaveLength(6)
       })
 
       it('should not detect win when checking wrong player', () => {
@@ -375,131 +374,6 @@ describe('gomokuRules', () => {
       }
 
       expect(isBoardFull(board)).toBe(false)
-    })
-  })
-
-  describe('detectPattern', () => {
-    it('should detect five in a row', () => {
-      let board = createEmptyBoard()
-      for (let col = 5; col < 10; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 5 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('five')
-    })
-
-    it('should detect open four', () => {
-      let board = createEmptyBoard()
-      for (let col = 5; col < 9; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 5 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('open-four')
-    })
-
-    it('should detect closed four (one end blocked)', () => {
-      let board = createEmptyBoard()
-      // Block left end
-      board = placeStone(board, { row: 7, col: 0 }, 2)
-      for (let col = 1; col < 5; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 1 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('four')
-    })
-
-    it('should detect open three', () => {
-      let board = createEmptyBoard()
-      for (let col = 5; col < 8; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 5 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('open-three')
-    })
-
-    it('should detect closed three', () => {
-      let board = createEmptyBoard()
-      board = placeStone(board, { row: 7, col: 0 }, 2)
-      for (let col = 1; col < 4; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 1 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('three')
-    })
-
-    it('should detect two with open end', () => {
-      let board = createEmptyBoard()
-      for (let col = 5; col < 7; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const pattern = detectPattern(board, { row: 7, col: 5 }, [0, 1], 1)
-
-      expect(pattern).not.toBeNull()
-      expect(pattern!.type).toBe('two')
-    })
-
-    it('should return null for single stone with no threat', () => {
-      let board = createEmptyBoard()
-      board = placeStone(board, { row: 0, col: 0 }, 2) // Block one side
-      board = placeStone(board, { row: 7, col: 7 }, 1)
-      board = placeStone(board, { row: 7, col: 8 }, 2) // Block other side
-
-      const pattern = detectPattern(board, { row: 7, col: 7 }, [0, 1], 1)
-
-      // Pattern should be null for blocked single stone
-      expect(pattern).toBeNull()
-    })
-  })
-
-  describe('evaluatePosition', () => {
-    it('should return patterns for a position that creates threats', () => {
-      let board = createEmptyBoard()
-      // Create a setup where placing creates patterns
-      for (let col = 5; col < 8; col++) {
-        board = placeStone(board, { row: 7, col }, 1)
-      }
-
-      const patterns = evaluatePosition(board, { row: 7, col: 8 }, 1)
-
-      expect(patterns.length).toBeGreaterThan(0)
-    })
-
-    it('should return empty array for isolated position', () => {
-      const board = createEmptyBoard()
-
-      // An isolated position in the center with no neighbors
-      const patterns = evaluatePosition(board, { row: 7, col: 7 }, 1)
-
-      // Single stone with no neighbors - might have 'two' patterns in some directions or empty
-      expect(Array.isArray(patterns)).toBe(true)
-    })
-
-    it('should evaluate multiple directions', () => {
-      let board = createEmptyBoard()
-      // Create patterns in multiple directions
-      board = placeStone(board, { row: 6, col: 7 }, 1) // Vertical
-      board = placeStone(board, { row: 7, col: 6 }, 1) // Horizontal
-      board = placeStone(board, { row: 6, col: 6 }, 1) // Diagonal
-
-      const patterns = evaluatePosition(board, { row: 7, col: 7 }, 1)
-
-      expect(patterns.length).toBeGreaterThan(0)
     })
   })
 

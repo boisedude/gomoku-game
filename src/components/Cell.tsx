@@ -18,6 +18,8 @@ interface CellProps {
   disabled?: boolean
   isPreview?: boolean
   isHint?: boolean
+  /** The one point that Tab reaches; arrow keys move it */
+  isTabStop?: boolean
 }
 
 export const Cell = memo(function Cell({
@@ -31,6 +33,7 @@ export const Cell = memo(function Cell({
   disabled = false,
   isPreview = false,
   isHint = false,
+  isTabStop = false,
 }: CellProps) {
   const open = player === null && !disabled
 
@@ -54,7 +57,7 @@ export const Cell = memo(function Cell({
           handleClick()
         }
       }}
-      tabIndex={open ? 0 : -1}
+      tabIndex={isTabStop ? 0 : -1}
       aria-label={ariaLabel}
       aria-disabled={!open}
       data-row={row}

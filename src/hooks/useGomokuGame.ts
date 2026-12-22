@@ -4,9 +4,10 @@
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { GameState, Difficulty, Move, UndoState } from '@/types/gomoku.types'
+import type { GameState, Difficulty, Move } from '@/types/gomoku.types'
 import {
   createInitialGameState,
+  createEmptyBoard,
   placeStone,
   checkGameOver,
   countPieces,
@@ -78,8 +79,6 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
               moveHistory: [...prevState.moveHistory, move],
               lastMove: move,
               ...counts,
-              // Clear undo state on game over, keep it otherwise for player to undo
-              undoState: gameOver.isOver ? null : prevState.undoState,
             }
           })
           aiMoveScheduledRef.current = false
@@ -120,18 +119,6 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
           const gameOver = checkGameOver(newBoard, move)
           const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
 
-          // Save undo state before player move (only in pvc mode)
-          const newUndoState: UndoState | null =
-            prevState.mode === 'pvc' && !gameOver.isOver
-              ? {
-                  board: prevState.board,
-                  currentPlayer: prevState.currentPlayer,
-                  lastMove: prevState.lastMove,
-                  blackCount: prevState.blackCount,
-                  whiteCount: prevState.whiteCount,
-                }
-              : null
-
           return {
             ...prevState,
             board: newBoard,
@@ -142,7 +129,6 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
             moveHistory: [...prevState.moveHistory, move],
             lastMove: move,
             ...counts,
-            undoState: newUndoState,
           }
         } catch {
           // Move execution failed - return previous state to maintain game integrity
@@ -168,41 +154,27 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
   }, [gameState.difficulty])
 
   /**
-   * Undo the last move(s)
-   * In VS AI mode: Undoes both the AI's response and the player's move
-   * In PvP mode: Undoes single move (not yet implemented for PvP)
+   * Takes back the player's last stone and the reply to it. Works back to the
+   * empty board, one exchange at a time.
    */
   const undoMove = useCallback(() => {
-    // Can't undo while the opponent is thinking
-    if (isAIThinking) return
-
     setGameState(prevState => {
-      // Can't undo if no undo state available
-      if (!prevState.undoState) return prevState
-      // Can only undo during active play
-      if (prevState.status !== 'playing') return prevState
-      // In pvc mode, can only undo when it's player's turn (after AI moved)
-      if (prevState.mode === 'pvc' && prevState.currentPlayer !== 1) return prevState
+      if (prevState.status !== 'playing' || prevState.currentPlayer !== 1) return prevState
+      if (prevState.moveHistory.length < 2) return prevState
 
-      const { undoState } = prevState
-
-      // Calculate how many moves to remove from history
-      // In pvc mode, we undo 2 moves (player + AI)
-      const movesToRemove = prevState.mode === 'pvc' ? 2 : 1
-      const newMoveHistory = prevState.moveHistory.slice(0, -movesToRemove)
+      const moveHistory = prevState.moveHistory.slice(0, -2)
+      const board = createEmptyBoard()
+      for (const { position, player } of moveHistory) board[position.row][position.col] = player
 
       return {
         ...prevState,
-        board: undoState.board,
-        currentPlayer: undoState.currentPlayer,
-        lastMove: undoState.lastMove,
-        blackCount: undoState.blackCount,
-        whiteCount: undoState.whiteCount,
-        moveHistory: newMoveHistory,
-        undoState: null, // Clear undo state after using it
+        board,
+        lastMove: moveHistory[moveHistory.length - 1],
+        moveHistory,
+        ...countPieces(board),
       }
     })
-  }, [isAIThinking])
+  }, [])
 
   /**
    * Changes difficulty level
@@ -218,10 +190,7 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
    * Check if undo is available
    */
   const canUndo =
-    gameState.undoState !== null &&
-    gameState.status === 'playing' &&
-    !isAIThinking &&
-    (gameState.mode === 'pvc' ? gameState.currentPlayer === 1 : true)
+    gameState.status === 'playing' && gameState.currentPlayer === 1 && gameState.moveHistory.length >= 2
 
   return {
     gameState,

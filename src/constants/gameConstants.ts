@@ -14,36 +14,11 @@ export const AI_MOVE_DELAY_MS = 600
 export const AI_EASY_SEARCH_RANGE = 3
 
 // =============================================================================
-// Scoring Values for AI Evaluation
-// =============================================================================
-
-/** Score for winning (5 in a row) */
-export const SCORE_FIVE = 1000000
-
-/** Score for an open four (can't be blocked) */
-export const SCORE_OPEN_FOUR = 10000
-
-/** Score for a closed four (one end blocked) */
-export const SCORE_FOUR = 1000
-
-/** Score for an open three */
-export const SCORE_OPEN_THREE = 500
-
-/** Score for a closed three */
-export const SCORE_THREE = 100
-
-/** Score for a two in a row with open end */
-export const SCORE_TWO = 10
-
-// =============================================================================
 // Board Configuration
 // =============================================================================
 
 /** Number of stones in a row needed to win */
 export const WIN_LENGTH = 5
-
-/** Last row/column index (BOARD_SIZE - 1) */
-export const BOARD_LAST_INDEX = 14
 
 // =============================================================================
 // Storage Keys
@@ -60,3 +35,6 @@ export const STORAGE_KEY_TUTORIAL_COMPLETED = 'gomoku-tutorial-completed'
 
 /** Delay before showing tutorial on first visit (ms) */
 export const TUTORIAL_SHOW_DELAY_MS = 500
+
+/** Delay before the result dialog, so the winning line is seen first (ms) */
+export const VICTORY_DIALOG_DELAY_MS = 800
