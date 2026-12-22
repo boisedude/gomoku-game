@@ -8,18 +8,33 @@ import type { GameState, Difficulty, Move } from '@/types/gomoku.types'
 import {
   createInitialGameState,
   createEmptyBoard,
-  placeStone,
-  checkGameOver,
+  playStone,
   countPieces,
   isEmpty,
 } from '@/lib/gomokuRules'
 import { requestAIMove } from '@/lib/aiClient'
 import { AI_MOVE_DELAY_MS } from '@/constants/gameConstants'
+import { clearSavedMoves, nextStarter, resumeSavedMoves, syncSavedMoves, type SavedMoves } from '@shared/savedGame'
+
+/** Rebuilds an unfinished game from its moves */
+function replay(difficulty: Difficulty, { starter, moves }: SavedMoves<Move>): GameState {
+  return moves.reduce((state, { position }) => {
+    if (!isEmpty(state.board, position)) throw new Error('Illegal move in saved game')
+    return playStone(state, position)
+  }, createInitialGameState('pvc', difficulty, starter))
+}
 
 export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
-  const [gameState, setGameState] = useState<GameState>(() =>
-    createInitialGameState('pvc', initialDifficulty)
+  const [gameState, setGameState] = useState<GameState>(
+    () =>
+      resumeSavedMoves<Move, GameState>('gomoku', initialDifficulty, saved => replay(initialDifficulty, saved)) ??
+      createInitialGameState('pvc', initialDifficulty)
   )
+
+  // Keep an unfinished game so a reload does not lose it
+  useEffect(() => {
+    syncSavedMoves('gomoku', gameState)
+  }, [gameState])
 
   const aiMoveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const aiMoveScheduledRef = useRef(false)
@@ -64,22 +79,7 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
           setGameState(prevState => {
             if (prevState.currentPlayer !== 2 || prevState.status !== 'playing') return prevState
             if (!isEmpty(prevState.board, aiPosition)) return prevState
-            const newBoard = placeStone(prevState.board, aiPosition, 2)
-            const counts = countPieces(newBoard)
-            const move: Move = { position: aiPosition, player: 2 }
-            const gameOver = checkGameOver(newBoard, move)
-
-            return {
-              ...prevState,
-              board: newBoard,
-              currentPlayer: 1,
-              status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-              winner: gameOver.winner,
-              winningLine: gameOver.winningLine,
-              moveHistory: [...prevState.moveHistory, move],
-              lastMove: move,
-              ...counts,
-            }
+            return playStone(prevState, aiPosition)
           })
           aiMoveScheduledRef.current = false
         }, wait)
@@ -113,23 +113,7 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
         if (prevState.status !== 'playing' || prevState.currentPlayer !== 1) return prevState
         if (!isEmpty(prevState.board, position)) return prevState
         try {
-          const newBoard = placeStone(prevState.board, position, 1)
-          const counts = countPieces(newBoard)
-          const move: Move = { position, player: 1 }
-          const gameOver = checkGameOver(newBoard, move)
-          const nextPlayer = prevState.currentPlayer === 1 ? 2 : 1
-
-          return {
-            ...prevState,
-            board: newBoard,
-            currentPlayer: nextPlayer,
-            status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
-            winner: gameOver.winner,
-            winningLine: gameOver.winningLine,
-            moveHistory: [...prevState.moveHistory, move],
-            lastMove: move,
-            ...counts,
-          }
+          return playStone(prevState, position)
         } catch {
           // Move execution failed - return previous state to maintain game integrity
           return prevState
@@ -150,8 +134,10 @@ export function useGomokuGame(initialDifficulty: Difficulty = 'medium') {
     }
     aiMoveScheduledRef.current = false
     aiTokenRef.current++
-    setGameState(createInitialGameState('pvc', newDifficulty ?? gameState.difficulty))
-  }, [gameState.difficulty])
+    clearSavedMoves('gomoku', gameState.difficulty)
+    const difficulty = newDifficulty ?? gameState.difficulty
+    setGameState(createInitialGameState('pvc', difficulty, nextStarter(gameState, difficulty)))
+  }, [gameState])
 
   /**
    * Takes back the player's last stone and the reply to it. Works back to the

@@ -185,13 +185,14 @@ export function checkGameOver(
  */
 export function createInitialGameState(
   mode: 'pvp' | 'pvc' = 'pvc',
-  difficulty: 'easy' | 'medium' | 'hard' = 'medium'
+  difficulty: 'easy' | 'medium' | 'hard' = 'medium',
+  starter: Player = 1
 ): GameState {
   const board = createEmptyBoard()
 
   return {
     board,
-    currentPlayer: 1, // Black (player) goes first
+    currentPlayer: starter,
     status: 'playing',
     winner: null,
     mode,
@@ -199,6 +200,24 @@ export function createInitialGameState(
     moveHistory: [],
     blackCount: 0,
     whiteCount: 0,
+  }
+}
+
+/** Plays a stone for the side to move. Throws if the point is taken. */
+export function playStone(state: GameState, position: Position): GameState {
+  const board = placeStone(state.board, position, state.currentPlayer)
+  const move: Move = { position, player: state.currentPlayer }
+  const gameOver = checkGameOver(board, move)
+  return {
+    ...state,
+    board,
+    currentPlayer: state.currentPlayer === 1 ? 2 : 1,
+    status: gameOver.isOver ? (gameOver.isDraw ? 'draw' : 'won') : 'playing',
+    winner: gameOver.winner,
+    winningLine: gameOver.winningLine,
+    moveHistory: [...state.moveHistory, move],
+    lastMove: move,
+    ...countPieces(board),
   }
 }
 
